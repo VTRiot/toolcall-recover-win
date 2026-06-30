@@ -99,8 +99,12 @@ PowerShell command]** を押し、端末に貼って実行すると `config.json
 スキーマ：
 
 ```json
-{ "blockLimit": 100, "sensitivity": "sensitive", "debugFireLog": true }
+{ "blockLimit": 100, "sensitivity": "sensitive", "debugFireLog": true, "lang": "en" }
 ```
+
+`lang`（`"en"` | `"ja"`、既定 `"en"`）は hook が実行時に出すメッセージの言語を選びます。
+設定 UI の言語ラジオはこの同じフィールドを編集するため、UI で選んだ言語がそのまま hook の
+メッセージ言語になります。`lang` が無い／不正な値のときは `"en"` にフォールバックします。
 
 ## スキル
 

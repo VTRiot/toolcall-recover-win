@@ -1,0 +1,1 @@
+toolcall-recover: block limit ({limit}) reached. Stopping auto-recovery. Assume the session context is polluted: generate a handoff set with the run-toolcall-handoff skill and migrate to a new session (do not quote polluted / malformed output). Including cc_session_id in the handoff set makes it easier to resume in the new session (optional).

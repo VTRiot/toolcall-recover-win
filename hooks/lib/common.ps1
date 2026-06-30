@@ -47,7 +47,7 @@ function Confirm-Dir {
 # Read config (read-only; worst case a stale value, never corruption).
 # Missing/invalid falls back to internal defaults.
 function Get-ToolcallConfig {
-    $cfg = [pscustomobject]@{ BlockLimitRaw = 100; Sensitivity = 'sensitive'; DebugFireLog = $true }
+    $cfg = [pscustomobject]@{ BlockLimitRaw = 100; Sensitivity = 'sensitive'; DebugFireLog = $true; Lang = 'en' }
     try {
         $path = Get-ConfigPath
         if (Test-Path -LiteralPath $path) {
@@ -59,9 +59,18 @@ function Get-ToolcallConfig {
             if ($sv) { $cfg.Sensitivity = [string]$sv }
             $df = Get-Prop $o 'debugFireLog'
             if ($null -ne $df) { $cfg.DebugFireLog = [bool]$df }
+            $cfg.Lang = Resolve-Lang (Get-Prop $o 'lang')
         }
     } catch { }
     return $cfg
+}
+
+# Message language normalization. Accepts 'ja' or 'en'; anything else -> 'en' (default).
+function Resolve-Lang {
+    param($Raw)
+    $s = ([string]$Raw).Trim().ToLowerInvariant()
+    if ($s -eq 'ja') { return 'ja' }
+    return 'en'
 }
 
 # uint16 semantics (plan section 3-1).

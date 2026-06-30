@@ -195,6 +195,8 @@ function setLang(l) {
   if (l !== 'ja' && l !== 'en') return;
   LANG = l;
   try { localStorage.setItem('tcr_lang', l); } catch (e) { }
+  const radio = document.querySelector('input[name=lang][value="' + l + '"]');
+  if (radio) radio.checked = true;
   renderStatic();
 }
 
@@ -233,7 +235,8 @@ function currentConfig() {
   return {
     blockLimit: norm === null ? 100 : norm,
     sensitivity: $("sensitivity").value,
-    debugFireLog: $("debug").checked
+    debugFireLog: $("debug").checked,
+    lang: LANG
   };
 }
 
@@ -242,6 +245,8 @@ function applyConfig(cfg) {
   $("limit").value = (cfg.blockLimit === undefined || cfg.blockLimit === null) ? 100 : cfg.blockLimit;
   if (["sensitive", "tiered", "cooccurrence"].includes(cfg.sensitivity)) $("sensitivity").value = cfg.sensitivity;
   $("debug").checked = cfg.debugFireLog !== false;
+  // the language radio edits config.json's lang: reflect the saved value into the UI
+  if (cfg.lang === 'ja' || cfg.lang === 'en') setLang(cfg.lang);
   showLimitStatus();
   if (!apiMode) refreshOut();
 }
@@ -351,7 +356,7 @@ function legacyCopy(text, done) {
 (function boot() {
   let saved = null;
   try { saved = localStorage.getItem('tcr_lang'); } catch (e) { }
-  LANG = (saved === 'en' || saved === 'ja') ? saved : 'ja';
+  LANG = (saved === 'en' || saved === 'ja') ? saved : 'en';
   const radio = document.querySelector('input[name=lang][value="' + LANG + '"]');
   if (radio) radio.checked = true;
   document.querySelectorAll('input[name=lang]').forEach((r) => { r.addEventListener('change', () => setLang(r.value)); });

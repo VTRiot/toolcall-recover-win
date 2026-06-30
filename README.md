@@ -108,8 +108,13 @@ need it by hand, candidates are:
 Schema:
 
 ```json
-{ "blockLimit": 100, "sensitivity": "sensitive", "debugFireLog": true }
+{ "blockLimit": 100, "sensitivity": "sensitive", "debugFireLog": true, "lang": "en" }
 ```
+
+`lang` (`"en"` | `"ja"`, default `"en"`) selects the language of the hook's runtime
+messages. The config UI's language radio edits this same field, so the language you
+pick in the UI is the language the hook speaks. A missing or invalid `lang` falls back
+to `"en"`.
 
 ## Skills
 

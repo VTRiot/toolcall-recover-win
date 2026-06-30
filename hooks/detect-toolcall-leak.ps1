@@ -103,7 +103,10 @@ try {
     # --- resolve uint16 block limit ---
     $lim = Resolve-BlockLimit $cfg.BlockLimitRaw
 
-    $reason = Read-MessageFile (Join-Path $msgDir 'reason.txt') `
+    # message language (config 'lang'; 'ja'|'en', default 'en')
+    $lang = $cfg.Lang
+
+    $reason = Read-MessageFile (Join-Path $msgDir "reason.$lang.txt") `
         'The final message leaked raw tool-call markup. Re-issue intended tool calls via the proper function-call channel and regenerate a clean final message with no markup in prose. Do not apologize; keep blocking until clean.'
 
     if ($lim.Infinite) {
@@ -128,7 +131,7 @@ try {
         try { Add-CapHit $sessionId $rec } catch { }
         Reset-BlockCount $sessionId   # new leaks afterwards start a fresh count
 
-        $noticeTmpl = Read-MessageFile (Join-Path $msgDir 'cap-notice.txt') `
+        $noticeTmpl = Read-MessageFile (Join-Path $msgDir "cap-notice.$lang.txt") `
             'toolcall-recover: block limit ({limit}) reached. Giving up auto-recovery. Treat the session as polluted; generate a handoff set with run-toolcall-handoff and migrate to a new session. Including cc_session_id helps the new session resume.'
         $notice = $noticeTmpl.Replace('{limit}', [string]$lim.Limit)
 

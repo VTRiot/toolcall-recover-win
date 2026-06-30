@@ -45,7 +45,7 @@ function Get-FullPathSafe {
 # Read a config.json into a normalized object; missing/invalid -> defaults.
 function Read-ConfigFile {
     param([string]$Path)
-    $o = [pscustomobject]@{ blockLimit = 100; sensitivity = 'sensitive'; debugFireLog = $true }
+    $o = [pscustomobject]@{ blockLimit = 100; sensitivity = 'sensitive'; debugFireLog = $true; lang = 'en' }
     try {
         if (Test-Path -LiteralPath $Path) {
             $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
@@ -53,6 +53,7 @@ function Read-ConfigFile {
             $bl = Get-Prop $p 'blockLimit'; if ($null -ne $bl) { $o.blockLimit = [int]$bl }
             $sv = Get-Prop $p 'sensitivity'; if ($sv) { $o.sensitivity = [string]$sv }
             $df = Get-Prop $p 'debugFireLog'; if ($null -ne $df) { $o.debugFireLog = [bool]$df }
+            $o.lang = Resolve-Lang (Get-Prop $p 'lang')
         }
     } catch { }
     return $o
@@ -132,7 +133,8 @@ function Save-Config {
     $bl = if ($res.Infinite) { 65535 } else { $res.Limit }
     $sv = [string](Get-Prop $cfgIn 'sensitivity'); if ($VALID_SENS -notcontains $sv) { $sv = 'sensitive' }
     $dfb = $true; $df = Get-Prop $cfgIn 'debugFireLog'; if ($null -ne $df) { $dfb = [bool]$df }
-    $obj = [ordered]@{ blockLimit = $bl; sensitivity = $sv; debugFireLog = $dfb }
+    $lang = Resolve-Lang (Get-Prop $cfgIn 'lang')
+    $obj = [ordered]@{ blockLimit = $bl; sensitivity = $sv; debugFireLog = $dfb; lang = $lang }
     Confirm-Dir (Split-Path -Parent $tfull)
     # preserve the very first original once (atomic write below guards against corruption)
     if ((Test-Path -LiteralPath $tfull) -and -not (Test-Path -LiteralPath "$tfull.bak")) {

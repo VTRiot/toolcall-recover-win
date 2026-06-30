@@ -20,8 +20,10 @@ $env:TOOLCALL_RECOVER_CONFIG = $cfgPath
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Set-Config {
-    param([int]$BlockLimit = 100, [string]$Sensitivity = 'sensitive')
-    [pscustomobject]@{ blockLimit = $BlockLimit; sensitivity = $Sensitivity; debugFireLog = $false } |
+    param([int]$BlockLimit = 100, [string]$Sensitivity = 'sensitive', [string]$Lang = '')
+    $h = [ordered]@{ blockLimit = $BlockLimit; sensitivity = $Sensitivity; debugFireLog = $false }
+    if ($Lang -ne '') { $h['lang'] = $Lang }   # omit to exercise the missing-lang fallback
+    [pscustomobject]$h |
         ConvertTo-Json -Compress | ForEach-Object { [System.IO.File]::WriteAllText($cfgPath, $_, $utf8) }
 }
 
@@ -44,6 +46,18 @@ function Invoke-Hook {
     if ($joined -match '"decision"' -and $joined -match 'block') { return 'block' }
     if ($joined -match 'additionalContext') { return 'notice' }
     return 'none'
+}
+
+# Like Invoke-Hook, but returns the cap-notice additionalContext string (for lang tests).
+function Get-NoticeText {
+    param([string]$Text, [string]$Sid = 'test-session')
+    $tFile = Join-Path $tmpRoot ('t-' + [Guid]::NewGuid().ToString('N') + '.jsonl')
+    $obj = [pscustomobject]@{ type = 'assistant'; message = [pscustomobject]@{ content = @([pscustomobject]@{ type = 'text'; text = $Text }) } }
+    [System.IO.File]::WriteAllText($tFile, ($obj | ConvertTo-Json -Compress -Depth 10), $utf8)
+    $hin = [pscustomobject]@{ transcript_path = $tFile; session_id = $Sid; hook_event_name = 'Stop' } | ConvertTo-Json -Compress
+    $out = $hin | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $hook 2>$null
+    $joined = ($out -join "`n")
+    try { return [string]($joined | ConvertFrom-Json).hookSpecificOutput.additionalContext } catch { return '' }
 }
 
 $bt = [char]96
@@ -139,6 +153,24 @@ foreach ($s in @('race-A', 'race-B', 'race-C')) {
     if (Test-Path -LiteralPath $sf) { $cnt = (Get-Content -Raw $sf | ConvertFrom-Json).count }
     Assert-Eq "race-count-$s" $cnt 5
 }
+
+Write-Host '=== E2E: lang（cap-notice の言語切替・config lang と連動） ==='
+# BlockLimit 0 -> the very first leak releases with a cap-notice (cur 0 >= limit 0).
+$msgDir = Join-Path $here 'messages'
+$enNotice = [System.IO.File]::ReadAllText((Join-Path $msgDir 'cap-notice.en.txt'), $utf8).Replace('{limit}', '0')
+
+Set-Config -BlockLimit 0 -Lang 'en'
+$enGot = Get-NoticeText $leakText 'lang-en'
+Assert-Eq 'lang-en-exact' $enGot $enNotice
+
+Set-Config -BlockLimit 0            # no lang -> fallback to en
+$defGot = Get-NoticeText $leakText 'lang-def'
+Assert-Eq 'lang-missing-fallback-en' $defGot $enNotice
+
+Set-Config -BlockLimit 0 -Lang 'ja'
+$jaGot = Get-NoticeText $leakText 'lang-ja'
+Assert-Eq 'lang-ja-differs-from-en' ($jaGot -ne $enNotice) $true
+Assert-Eq 'lang-ja-is-cap-notice'   ($jaGot.Contains('run-toolcall-handoff')) $true
 
 # --- 後始末 ---
 Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue

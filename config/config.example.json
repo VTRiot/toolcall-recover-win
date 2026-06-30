@@ -1,5 +1,6 @@
 {
   "blockLimit": 100,
   "sensitivity": "sensitive",
-  "debugFireLog": true
+  "debugFireLog": true,
+  "lang": "en"
 }

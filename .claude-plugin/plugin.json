@@ -2,7 +2,7 @@
   "name": "toolcall-recover-win",
   "displayName": "Tool-call Recover (Windows / PowerShell)",
   "description": "Windows-native (PowerShell) port of toolcall-recover. A Stop/SubagentStop hook detects when raw tool-call markup (invoke/parameter tags, function_calls wrappers) leaks into prose and keeps blocking to force a clean regeneration, up to a configurable block limit. No bash/jq dependency; hooks are registered in args form to avoid Claude Code issues #21847/#21878. Adds a uint16 block limit (default 100, 65535=infinite), false-positive reduction (sensitivity knob), and handoff-set generation. Design ported from nam-tech-studio/toolcall-recover (MIT).",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "Raio@HRD"
   },
