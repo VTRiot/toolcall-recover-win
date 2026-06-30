@@ -1,0 +1,19 @@
+# Backup files
+*.bak
+*.bak2
+*.bak.*
+
+# Runtime-generated state (never commit)
+state/
+*.log
+hook-fired.log
+config.json
+config.json.tmp
+
+# Local Claude Code working files
+CLAUDE.local.md
+*.local.md
+
+# OS
+.DS_Store
+Thumbs.db

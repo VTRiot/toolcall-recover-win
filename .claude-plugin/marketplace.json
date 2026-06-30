@@ -1,0 +1,13 @@
+{
+  "name": "toolcall-recover-win",
+  "owner": {
+    "name": "Raio@HRD"
+  },
+  "plugins": [
+    {
+      "name": "toolcall-recover-win",
+      "source": "./",
+      "description": "Detect and resiliently recover from tool-call markup leaks on Windows (PowerShell port). Recover / improve / handoff skills + Stop/SubagentStop detection hook + configurable block limit + HTML config UI."
+    }
+  ]
+}

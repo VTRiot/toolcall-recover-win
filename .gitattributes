@@ -1,0 +1,11 @@
+# Enforce LF for scripts/config to avoid CRLF-related silent failures.
+# (PowerShell tolerates CRLF, but we keep hook/config files normalized.)
+*.ps1   text eol=lf
+*.json  text eol=lf
+*.txt   text eol=lf
+*.md    text eol=lf
+*.html  text eol=lf
+
+# Encoding note: runtime *.ps1 are ASCII-only (no BOM needed). The regression test
+# (hooks/test-detect-toolcall-leak.ps1) contains Japanese fixtures and is stored as
+# UTF-8 with BOM so Windows PowerShell 5.1 parses it correctly. Do not strip its BOM.

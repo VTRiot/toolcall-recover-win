@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>toolcall-recover - block limit / settings</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+  h1 { font-size: 1.3rem; }
+  .sub { color: #888; font-size: .9rem; }
+  .card { border: 1px solid #8884; border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
+  label { display: block; font-weight: 600; margin-top: .75rem; }
+  .en { font-weight: 400; color: #888; font-size: .85rem; }
+  input[type=number], select, input[type=text] { font-size: 1.05rem; padding: .4rem .5rem; }
+  input[type=number] { width: 12rem; }
+  select, input[type=text] { width: 100%; max-width: 38rem; }
+  .hint { color: #888; font-size: .85rem; margin-top: .25rem; }
+  .badge { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-weight: 700; margin-left: .5rem; }
+  .ok { background: #2e7d3233; color: #2e7d32; }
+  .inf { background: #1565c033; color: #1565c0; }
+  .err { background: #c6282833; color: #c62828; }
+  .warn { background: #ef6c0022; color: #ef6c00; border: 1px solid #ef6c0055; padding: .6rem .8rem; border-radius: 8px; }
+  button { font-size: 1rem; padding: .5rem 1rem; border-radius: 8px; border: 1px solid #8886; cursor: pointer; margin-right: .5rem; margin-top: .5rem; }
+  button.primary { background: #1565c0; color: #fff; border-color: #1565c0; }
+  button.ghost { background: transparent; }
+  #status { margin-top: .75rem; font-weight: 600; min-height: 1.4rem; }
+  textarea { width: 100%; height: 7rem; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; margin-top: .5rem; }
+  code { background: #8882; padding: .1rem .35rem; border-radius: 4px; }
+  details { margin-top: 1rem; }
+  .pathline { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>toolcall-recover &mdash; block limit / settings</h1>
+<p class="sub" id="modeline"></p>
+
+<div class="card">
+  <label for="limit">block 上限 <span class="en">block limit (uint16: 0-65535)</span><span id="badge" class="badge ok">finite</span></label>
+  <input id="limit" type="number" min="0" max="65535" step="1" value="100">
+  <div class="hint">
+    既定 100 / 有限の最大 65534 / <b>65535 以上 = &infin;（無制限・nam 版オリジナル挙動）</b>。
+    <span class="en">default 100 / finite max 65534 / 65535+ = infinite (upstream behavior). 65535+ is rounded to infinite.</span>
+  </div>
+
+  <label for="sensitivity">検知感度 <span class="en">detection sensitivity</span></label>
+  <select id="sensitivity">
+    <option value="sensitive">sensitive（既定・単独署名で block / default, blocks on a single signature）</option>
+    <option value="tiered">tiered（高信頼署名は単発・裸タグは共起 / high-confidence single, bare tags need co-occurrence）</option>
+    <option value="cooccurrence">cooccurrence（常に2署名以上 / always requires 2+ signatures）</option>
+  </select>
+
+  <label for="debug"><input id="debug" type="checkbox" checked style="width:auto;vertical-align:middle"> debugFireLog
+    <span class="en">(write a hook-fire smoke log)</span></label>
+
+  <p id="status"></p>
+</div>
+
+<!-- ===== launcher (http localhost) mode: Apply writes config.json directly ===== -->
+<div class="card" id="apiCard" style="display:none">
+  <label for="target">対象 config.json <span class="en">target config.json</span></label>
+  <select id="target"></select>
+  <div class="hint">起動スクリプトが自動検出しました。複数ある場合は導入方式（user scope install /
+    --plugin-dir）に合うものを選んでください。
+    <span class="en">Auto-detected by the launcher. If several appear, pick the one matching your install method.</span>
+  </div>
+  <div style="margin-top:.75rem">
+    <button class="primary" id="applyBtn">適用 / Apply</button>
+    <button class="ghost" id="closeBtn">完了して閉じる / Close</button>
+  </div>
+</div>
+
+<!-- ===== file:// fallback mode: no server, copy a PowerShell command ===== -->
+<div class="card" id="fileCard" style="display:none">
+  <p class="warn">この画面は <code>file://</code> で直接開かれています。ブラウザはローカルファイルを直接保存できないため、
+    下の方式で反映してください。<b>最も気軽なのは付属ランチャ</b>です：
+    <code>tools\open-config-ui.ps1</code> を実行すると localhost で開き、[適用] クリックだけで反映されます。
+    <span class="en">Opened via file://, which cannot write local files. Easiest path: run
+    <code>tools\open-config-ui.ps1</code> to open this over localhost and just click Apply.</span>
+  </p>
+
+  <label for="loadFile">現在の設定を読み込む（任意） <span class="en">load current config.json (optional)</span></label>
+  <input id="loadFile" type="file" accept=".json,application/json">
+
+  <label for="targetPath">対象パス <span class="en">target path</span></label>
+  <input id="targetPath" type="text" list="pathList" placeholder="%USERPROFILE%\.claude\toolcall-recover\config.json">
+  <datalist id="pathList">
+    <option value="%USERPROFILE%\.claude\plugins\data\toolcall-recover-win-toolcall-recover-win\config.json">
+    <option value="%USERPROFILE%\.claude\plugins\data\toolcall-recover-win-inline\config.json">
+    <option value="%USERPROFILE%\.claude\toolcall-recover\config.json">
+  </datalist>
+  <div class="hint">正確な実パスは <code>state\runtime-info.json</code> の <code>config_path</code> で確認できます。
+    <span class="en">Your exact path is in <code>state\runtime-info.json</code> -&gt; <code>config_path</code>.</span>
+  </div>
+
+  <div style="margin-top:.75rem">
+    <button class="primary" id="copyPsBtn">PowerShell コマンドをコピー / Copy PowerShell command</button>
+    <button class="ghost" id="copyJsonBtn">JSON をコピー / Copy JSON</button>
+  </div>
+
+  <details id="manual" open>
+    <summary>生成される内容 / generated content</summary>
+    <textarea id="out" readonly></textarea>
+  </details>
+</div>
+
+<script>
+const SENTINEL = 65535;        // infinite
+const $ = (id) => document.getElementById(id);
+const apiMode = (location.protocol === 'http:' || location.protocol === 'https:');
+
+let token = null;
+let targets = [];
+let chosen = 0;
+
+// ---- uint16 normalization (unchanged semantics) ----
+function normalizeLimit(raw) {
+  if (raw === "" || raw === null) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  if (!Number.isInteger(n)) return null;
+  if (n < 0) return null;
+  if (n >= SENTINEL) return SENTINEL;   // round up to infinite
+  return n;                              // 0..65534
+}
+
+function refreshBadge() {
+  const norm = normalizeLimit($("limit").value);
+  const badge = $("badge");
+  if (norm === null) {
+    badge.className = "badge err"; badge.textContent = "invalid";
+    setStatus('入力が無効です（0-65535 の整数） / invalid input', '#c62828');
+    return false;
+  }
+  if (norm >= SENTINEL) {
+    badge.className = "badge inf"; badge.textContent = "infinite";
+    setStatus("65535 以上 -> 無制限として扱います / treated as infinite", '');
+  } else {
+    badge.className = "badge ok"; badge.textContent = "finite";
+    setStatus("有限上限 " + norm + " 回 / finite limit " + norm, '');
+  }
+  return true;
+}
+
+function setStatus(msg, color) {
+  const s = $("status");
+  s.textContent = msg;
+  s.style.color = color || '';
+}
+
+function currentConfig() {
+  const norm = normalizeLimit($("limit").value);
+  return {
+    blockLimit: norm === null ? 100 : norm,
+    sensitivity: $("sensitivity").value,
+    debugFireLog: $("debug").checked
+  };
+}
+
+function applyConfig(cfg) {
+  cfg = cfg || {};
+  $("limit").value = (cfg.blockLimit === undefined || cfg.blockLimit === null) ? 100 : cfg.blockLimit;
+  if (["sensitive", "tiered", "cooccurrence"].includes(cfg.sensitivity)) $("sensitivity").value = cfg.sensitivity;
+  $("debug").checked = cfg.debugFireLog !== false;
+  refreshBadge();
+  if (!apiMode) refreshOut();
+}
+
+$("limit").addEventListener("input", () => { refreshBadge(); if (!apiMode) refreshOut(); });
+$("sensitivity").addEventListener("change", () => { if (!apiMode) refreshOut(); });
+$("debug").addEventListener("change", () => { if (!apiMode) refreshOut(); });
+
+// ================= launcher (localhost) mode =================
+async function initApi() {
+  $("apiCard").style.display = '';
+  $("modeline").textContent = 'ランチャ経由（localhost）。[適用] で config.json に直接保存します。 / launcher mode: Apply writes config.json directly.';
+  try {
+    const r = await fetch('/config');
+    const data = await r.json();
+    token = data.token;
+    targets = data.targets || [];
+    chosen = data.chosen || 0;
+    const sel = $("target");
+    sel.innerHTML = '';
+    targets.forEach((t, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = t.path + (t.exists ? '' : '  (未作成 / will be created)');
+      sel.appendChild(o);
+    });
+    sel.value = String(chosen);
+    sel.addEventListener('change', () => { applyConfig(targets[Number(sel.value)].config); });
+    if (targets[chosen]) applyConfig(targets[chosen].config);
+  } catch (e) {
+    setStatus('設定の取得に失敗: ' + e.message, '#c62828');
+  }
+}
+
+async function doApply() {
+  if (!refreshBadge()) return;
+  const sel = $("target");
+  const t = targets[Number(sel.value)];
+  if (!t) { setStatus('対象が未選択です / no target', '#c62828'); return; }
+  try {
+    const r = await fetch('/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: token, target: t.path, config: currentConfig() })
+    });
+    const data = await r.json();
+    if (r.ok && data.ok) {
+      setStatus('保存しました / saved -> ' + data.msg + '（次回以降の hook 実行から反映 / applied on next hook run）', '#2e7d32');
+      t.exists = true;
+    } else {
+      setStatus('保存失敗 / save failed: ' + (data.msg || r.status), '#c62828');
+    }
+  } catch (e) {
+    setStatus('保存失敗 / save failed: ' + e.message, '#c62828');
+  }
+}
+
+async function doClose() {
+  try { await fetch('/shutdown', { method: 'POST' }); } catch (e) { }
+  setStatus('サーバを停止しました。タブを閉じてください。 / server stopped, you may close this tab.', '');
+  $("applyBtn").disabled = true;
+  $("closeBtn").disabled = true;
+}
+
+// ================= file:// fallback mode =================
+function psQuote(s) { return s.replace(/'/g, "''"); }
+
+function refreshOut() {
+  const cfg = currentConfig();
+  const json = JSON.stringify(cfg, null, 2);
+  const path = $("targetPath").value || '%USERPROFILE%\\.claude\\toolcall-recover\\config.json';
+  const cmd =
+    "$p = \"" + path.replace(/"/g, '`"') + "\"\n" +
+    "@'\n" + json + "\n'@ | Set-Content -LiteralPath $p -Encoding UTF8\n" +
+    "Write-Host \"wrote $p\"";
+  $("out").value = cmd;
+}
+
+function initFile() {
+  $("fileCard").style.display = '';
+  $("modeline").textContent = 'file:// 直開き（フォールバック）。PowerShell コマンドをコピーして実行してください。 / file:// fallback: copy and run the PowerShell command.';
+  $("targetPath").addEventListener('input', refreshOut);
+  $("loadFile").addEventListener('change', async (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try { applyConfig(JSON.parse(await f.text())); setStatus('読み込みました / loaded: ' + f.name, ''); }
+    catch (e) { setStatus('読込失敗 / load failed: ' + e.message, '#c62828'); }
+  });
+  $("copyPsBtn").addEventListener('click', () => copyText($("out").value, 'PowerShell コマンド / command'));
+  $("copyJsonBtn").addEventListener('click', () => copyText(JSON.stringify(currentConfig(), null, 2), 'JSON'));
+  refreshOut();
+}
+
+function copyText(text, what) {
+  const done = () => setStatus(what + ' をコピーしました / copied', '#2e7d32');
+  // navigator.clipboard needs a secure context; execCommand fallback works on file://
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => legacyCopy(text, done));
+  } else {
+    legacyCopy(text, done);
+  }
+}
+
+function legacyCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { setStatus('コピー失敗 / copy failed', '#c62828'); }
+  document.body.removeChild(ta);
+}
+
+// ---- boot ----
+refreshBadge();
+if (apiMode) {
+  $("applyBtn").addEventListener('click', doApply);
+  $("closeBtn").addEventListener('click', doClose);
+  initApi();
+} else {
+  initFile();
+}
+</script>
+</body>
+</html>
